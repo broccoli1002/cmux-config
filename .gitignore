@@ -1,0 +1,4 @@
+# cmux が自動生成するバックアップ
+*.bak
+*.*.bak
+.DS_Store

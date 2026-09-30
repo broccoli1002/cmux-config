@@ -1,0 +1,10 @@
+#!/bin/sh
+# Rename the current cmux workspace (uses $CMUX_WORKSPACE_ID set in cmux terminals).
+printf 'New workspace name (empty = clear): '
+read -r name
+if [ -n "$name" ]; then
+  cmux workspace-action --action rename --title "$name"
+else
+  cmux workspace-action --action clear-name
+fi
+sleep 0.5
