@@ -20,9 +20,9 @@
 // 長さは画面の画素（Retina では 2 画素が 1pt）。
 const float BORDER               = 1.0;  // 1 で縁に帯を出す、0 で出さない
 const float BORDER_WIDTH         = 3.0;  // 帯の太さ
-const float BORDER_STRENGTH      = 0.9;  // 帯の明るさ
-const float BORDER_GLOW          = 24.0; // 帯から内側ににじむ光の幅
-const float BORDER_GLOW_STRENGTH = 0.2;  // 内側ににじむ光の強さ
+const float BORDER_STRENGTH      = 0.5;  // 帯の明るさ
+const float BORDER_GLOW          = 16.0; // 帯から内側ににじむ光の幅
+const float BORDER_GLOW_STRENGTH = 0.08; // 内側ににじむ光の強さ
 const float BORDER_SPEED         = 0.15; // 色が流れる速さ（1 秒に何周するか）
 const float BORDER_COLORS        = 2.0;  // 縁 1 周に、虹を何周ぶん並べるか
 
