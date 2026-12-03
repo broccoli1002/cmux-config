@@ -2,7 +2,25 @@
 # ~/.config/ghostty/config から `config-file` で読み込む。
 # `config-file` で読む設定は最後に読まれるので、ほかの Ghostty の設定ファイルより優先される。
 
+# 文字と色。フォントは Ghostty の標準（JetBrains Mono）を使う。
+font-size = 13
+theme = Ayu Mirage
+background = 282c34
+foreground = ffffff
+
 # カーソルを蛍光緑にして光らせ、動いたときにあとを引かせる。
 cursor-color = 39FF14
+cursor-style-blink = true
 custom-shader = ~/.config/cmux/ghostty/shaders/cursor_glow.glsl
 custom-shader-animation = true
+
+# キー割り当て
+keybind = ctrl+z=close_surface
+keybind = ctrl+d=new_split:right
+keybind = shift+enter=text:\n
+
+# 画面の上から出てくる端末（Cmd+Shift+T でどこからでも出し入れする）
+quick-terminal-position = "top"
+quick-terminal-screen = "main"
+quick-terminal-animation-duration = 0.3
+keybind = "global:cmd+shift+t=toggle_quick_terminal"
