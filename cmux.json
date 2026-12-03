@@ -43,10 +43,7 @@
         "cmux.newBrowser",
         "cmux.splitRight",
         "cmux.splitDown",
-        "claude-agent",
-        "codex-agent",
-        "rename-workspace",
-        "color-workspace"
+        "rename-workspace"
       ]
     }
   },
