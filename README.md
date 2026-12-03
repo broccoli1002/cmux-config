@@ -11,6 +11,7 @@
 | `bin/cmux-ws-color` | 現在のワークスペース色を番号選択で変更するスクリプト |
 | `icons/` | タブバーのカスタムアクション用アイコン (Claude / Codex) |
 | `sidebars/browser-mark.swift` | カスタムサイドバー。ワークスペース一覧 + 右クリックで名前変更 / 色変更 / ピン留め |
+| `sidebars/gaming.swift` | browser-mark と同じ働きに、ネオンの光る見た目を付けたサイドバー（今使っているもの）。`cmux sidebar select gaming` で切り替え、`cmux sidebar select browser-mark` で戻す |
 | `ghostty/config` | cmux 用の Ghostty の設定。文字の大きさ・テーマ・カーソル・シェーダー・キー割り当て・クイックターミナル |
 | `ghostty/shaders/cursor_glow.glsl` | 選んでいるペインの縁を虹色の帯で光らせ、カーソルを光らせて動いたときにあとを引かせるシェーダー |
 
