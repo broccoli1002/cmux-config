@@ -12,7 +12,7 @@
 | `icons/` | タブバーのカスタムアクション用アイコン (Claude / Codex) |
 | `sidebars/browser-mark.swift` | カスタムサイドバー。ワークスペース一覧 + 右クリックで名前変更 / 色変更 / ピン留め |
 | `ghostty/config` | cmux 用の Ghostty の設定。カーソルの色（蛍光緑）とシェーダー |
-| `ghostty/shaders/cursor_glow.glsl` | カーソルを光らせ、動いたときにあとを引かせるシェーダー |
+| `ghostty/shaders/cursor_glow.glsl` | 選んでいるペインの縁を虹色の帯で光らせ、カーソルを光らせて動いたときにあとを引かせるシェーダー |
 
 ## セットアップ
 
@@ -29,7 +29,8 @@ cmux の端末は Ghostty（libghostty）で描かれるので、カーソルや
 `~/.config/ghostty/config` から `config-file` で `ghostty/config` を読み込む。
 
 - `config-file` で読む設定は、ほかの Ghostty の設定ファイル（`~/.config/ghostty/config`・`~/Library/Application Support/com.mitchellh.ghostty/config`）より後に読まれるので、こちらが優先される。
-- カーソルのシェーダーは、カーソルのまわりを光らせ、大きく動いたときはカーソルを伸ばしてあとを引かせる。光の強さ・色・あとを引く長さは、シェーダーの頭にある値で変える。
+- シェーダーは、選んでいるペインの縁に虹色が流れる帯を描き、カーソルのまわりを光らせ、大きく動いたときはカーソルを伸ばしてあとを引かせる。帯や光の強さ・色・あとを引く長さは、シェーダーの頭にある値で変える。
+- 枠の色（選んでいるワークスペース・通知のリング・ペインの区切り線）は `cmux.json` で蛍光緑にそろえている。選んでいるペインの縁はシェーダーの帯が光らせるので、`activePaneBorderColor` は設定していない。
 - あとを引く動きは [sahaj-b/ghostty-cursor-shaders](https://github.com/sahaj-b/ghostty-cursor-shaders) の `cursor_warp.glsl`（MIT License）を元にしている。
 - cmux は端末の背景を透明（alpha 0）で描くので、シェーダーで足す光は alpha も上げないと見えない。
 

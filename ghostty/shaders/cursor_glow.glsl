@@ -1,11 +1,12 @@
 // cursor_glow.glsl
-// cmux（Ghostty）のカーソルを、ゲーミング PC のように光らせ、動いたときにあとを引かせるシェーダー。
+// cmux（Ghostty）を、ゲーミング PC のように光らせるシェーダー。
 //
-// - ふだん：カーソルの縁が蛍光緑に強く光り、まわりに光がにじむ。明るさはゆっくり変わる
+// - 選んでいるペインの縁：虹色の光が流れる帯（ゲーミング PC の LED の帯のように）
+// - カーソル：縁が蛍光緑に光り、まわりに光がにじむ。明るさはゆっくり変わる
 // - カーソルが動いたとき：元の位置から新しい位置へ伸び、あとを引きながら縮む（Neovide の動くカーソルのような動き）。
 //   伸びた部分も光り、動いた直後はさらに強く光る
-// - RAINBOW を 1 にすると、蛍光緑の代わりに虹色が回る
-// - プログラムがカーソルを隠しているときは光らせない
+// - RAINBOW を 1 にすると、カーソルの光も蛍光緑の代わりに虹色が回る
+// - プログラムがカーソルを隠しているとき（Claude Code など）は、カーソルは光らせない（縁の帯は出す）
 //
 // あとを引く動きは、sahaj-b/ghostty-cursor-shaders の cursor_warp.glsl を元にしている。
 // https://github.com/sahaj-b/ghostty-cursor-shaders
@@ -15,7 +16,17 @@
 //   custom-shader = ~/.config/cmux/ghostty/shaders/cursor_glow.glsl
 //   custom-shader-animation = true
 
-// ---- 光の調整 ----
+// ---- 選んでいるペインの縁の帯 ----
+// 長さは画面の画素（Retina では 2 画素が 1pt）。
+const float BORDER               = 1.0;  // 1 で縁に帯を出す、0 で出さない
+const float BORDER_WIDTH         = 3.0;  // 帯の太さ
+const float BORDER_STRENGTH      = 0.9;  // 帯の明るさ
+const float BORDER_GLOW          = 24.0; // 帯から内側ににじむ光の幅
+const float BORDER_GLOW_STRENGTH = 0.2;  // 内側ににじむ光の強さ
+const float BORDER_SPEED         = 0.15; // 色が流れる速さ（1 秒に何周するか）
+const float BORDER_COLORS        = 2.0;  // 縁 1 周に、虹を何周ぶん並べるか
+
+// ---- カーソルの光 ----
 // 長さは、カーソルの高さを 1 とした割合。
 const vec3  GLOW_COLOR     = vec3(0.22, 1.0, 0.08); // 光の色（蛍光緑）。RGB を 0〜1 で書く
 const float RAINBOW        = 0.0;  // 1 で虹色が回る、0 で GLOW_COLOR
@@ -23,14 +34,14 @@ const float RAINBOW_SPEED  = 0.35; // 虹色が回る速さ（1 秒に何周す�
 const float RIM_SIZE       = 0.08; // 縁の強い光の幅
 const float RIM_STRENGTH   = 0.7;  // 縁の強い光の強さ
 const float GLOW_SIZE      = 0.6;  // まわりににじむ光の広がり
-const float GLOW_STRENGTH  = 0.45;  // まわりににじむ光の強さ
+const float GLOW_STRENGTH  = 0.45; // まわりににじむ光の強さ
 const float PULSE_SPEED    = 2.0;  // 明るさが変わる速さ
 const float PULSE_DEPTH    = 0.3;  // 明るさが変わる幅（0 で変わらない）
 const float FLASH_STRENGTH = 0.6;  // 動いた直後に足す光の強さ
 const float FLASH_DURATION = 0.4;  // 動いた直後の光が消えるまでの秒数
 const float UNFOCUSED_DIM  = 0.35; // 選んでいないペインの光の強さ（倍率）
 
-// ---- あとを引く動きの調整 ----
+// ---- カーソルがあとを引く動き ----
 const float SMEAR_DURATION = 0.2;  // 伸びたカーソルが縮みきるまでの秒数
 const float SMEAR_LENGTH   = 0.8;  // 0 で伸びない（角がそろって動く）、1 で最も長く伸びる
 const float SMEAR_MIN_JUMP = 1.5;  // これより短い移動（1 文字打つなど）では伸ばさない
@@ -113,89 +124,108 @@ vec3 screenBlend(vec3 base, vec3 light) {
     return 1.0 - (1.0 - base) * (1.0 - light);
 }
 
+// ペインの縁の帯。色はペインの中心のまわりを回るように流れる。
+vec3 borderLight(vec2 p) {
+    vec2 size = iResolution.xy;
+    float edgeDistance = min(min(p.x, p.y), min(size.x - p.x, size.y - p.y));
+    // 縦横の比をそろえて、どの辺でも色が同じくらいの速さで流れるようにする。
+    vec2 fromCenter = (p - size * 0.5) / size;
+    float angle = length(fromCenter) < 1e-6 ? 0.0 : atan(fromCenter.y, fromCenter.x) / TAU;
+    vec3 color = rainbow(angle * BORDER_COLORS - iTime * BORDER_SPEED);
+    float band = 1.0 - smoothstep(BORDER_WIDTH - 0.5, BORDER_WIDTH + 0.5, edgeDistance);
+    float glow = exp(-edgeDistance / BORDER_GLOW);
+    return color * (BORDER_STRENGTH * band + BORDER_GLOW_STRENGTH * glow);
+}
+
 void mainImage(out vec4 fragColor, in vec2 fragCoord) {
     vec4 base = texture(iChannel0, fragCoord / iResolution.xy);
-    fragColor = base;
-
-    bool hasCursor = iCurrentCursor.z > 0.0 || iCurrentCursor.w > 0.0;
-    if (iCursorVisible == 0 || !hasCursor) {
-        return;
-    }
-
-    vec4 current = iCurrentCursor;
-    vec4 previous = iPreviousCursor;
-    float unit = cursorUnit(current);
-    vec2 center = cursorCenter(current);
-    float sinceMove = iTime - iTimeCursorChange;
-    float focus = iFocus == 1 ? 1.0 : UNFOCUSED_DIM;
-    float timeHue = iTime * RAINBOW_SPEED;
-
-    // カーソルのまわりの光。縁の強い光と、まわりににじむ光を重ねる。
-    // カーソルの上には重ねず、外側だけを光らせる。
-    vec2 direction = fragCoord - center;
-    float angle = length(direction) < 1e-3 ? 0.0 : atan(direction.y, direction.x);
-    vec3 haloColor = mix(GLOW_COLOR, rainbow(timeHue + angle / TAU), RAINBOW);
-
-    float edgeDistance = sdBox(fragCoord, center, current.zw * 0.5);
-    float insideCursor = step(edgeDistance, 0.0);
-    float outside = smoothstep(0.0, 1.5, edgeDistance);
-    float distanceOutside = max(edgeDistance, 0.0);
-    float rim = exp(-distanceOutside / (unit * RIM_SIZE));
-    float bloom = exp(-distanceOutside / (unit * GLOW_SIZE));
-
-    float pulse = 1.0 - PULSE_DEPTH * (0.5 + 0.5 * sin(iTime * PULSE_SPEED));
-    float flash = FLASH_STRENGTH * (1.0 - smoothstep(0.0, FLASH_DURATION, sinceMove));
-    float intensity = (RIM_STRENGTH * rim + GLOW_STRENGTH * bloom) * pulse + flash * bloom;
-    vec3 light = neon(haloColor, intensity) * outside;
-
-    // カーソルが動いたとき、元の位置から新しい位置へ伸び、あとを引きながら縮む。
+    vec3 light = vec3(0.0);
     float smearFill = 0.0;
     vec3 smearFillColor = vec3(0.0);
-    bool hasPrevious = previous.z > 0.0 || previous.w > 0.0;
-    vec2 move = center - cursorCenter(previous);
-    if (hasPrevious && sinceMove < SMEAR_DURATION && length(move) > unit * SMEAR_MIN_JUMP) {
-        vec2 moveSign = sign(move);
-        float durationTopLeft = cornerDuration(vec2(-1.0, 1.0), moveSign);
-        float durationTopRight = cornerDuration(vec2(1.0, 1.0), moveSign);
-        float durationBottomLeft = cornerDuration(vec2(-1.0, -1.0), moveSign);
-        float durationBottomRight = cornerDuration(vec2(1.0, -1.0), moveSign);
-        // 左右に動くときは、前の縦の辺の 2 つの角を同じ時間にして、辺をまっすぐに保つ。
-        if (moveSign.x > 0.5) {
-            durationTopRight = cornerDuration(vec2(1.0, 0.0), moveSign);
-            durationBottomRight = durationTopRight;
+
+    // 選んでいるペインの縁の帯。カーソルが隠れていても出す。
+    if (iFocus == 1) {
+        light += borderLight(fragCoord) * BORDER;
+    }
+
+    bool hasCursor = iCurrentCursor.z > 0.0 || iCurrentCursor.w > 0.0;
+    if (iCursorVisible == 1 && hasCursor) {
+        vec4 current = iCurrentCursor;
+        vec4 previous = iPreviousCursor;
+        float unit = cursorUnit(current);
+        vec2 center = cursorCenter(current);
+        float sinceMove = iTime - iTimeCursorChange;
+        float focus = iFocus == 1 ? 1.0 : UNFOCUSED_DIM;
+        float timeHue = iTime * RAINBOW_SPEED;
+        vec3 cursorLight = vec3(0.0);
+
+        // カーソルのまわりの光。縁の強い光と、まわりににじむ光を重ねる。
+        // カーソルの上には重ねず、外側だけを光らせる。
+        vec2 direction = fragCoord - center;
+        float angle = length(direction) < 1e-3 ? 0.0 : atan(direction.y, direction.x);
+        vec3 haloColor = mix(GLOW_COLOR, rainbow(timeHue + angle / TAU), RAINBOW);
+
+        float edgeDistance = sdBox(fragCoord, center, current.zw * 0.5);
+        float insideCursor = step(edgeDistance, 0.0);
+        float outside = smoothstep(0.0, 1.5, edgeDistance);
+        float distanceOutside = max(edgeDistance, 0.0);
+        float rim = exp(-distanceOutside / (unit * RIM_SIZE));
+        float bloom = exp(-distanceOutside / (unit * GLOW_SIZE));
+
+        float pulse = 1.0 - PULSE_DEPTH * (0.5 + 0.5 * sin(iTime * PULSE_SPEED));
+        float flash = FLASH_STRENGTH * (1.0 - smoothstep(0.0, FLASH_DURATION, sinceMove));
+        float intensity = (RIM_STRENGTH * rim + GLOW_STRENGTH * bloom) * pulse + flash * bloom;
+        cursorLight += neon(haloColor, intensity) * outside;
+
+        // カーソルが動いたとき、元の位置から新しい位置へ伸び、あとを引きながら縮む。
+        bool hasPrevious = previous.z > 0.0 || previous.w > 0.0;
+        vec2 move = center - cursorCenter(previous);
+        if (hasPrevious && sinceMove < SMEAR_DURATION && length(move) > unit * SMEAR_MIN_JUMP) {
+            vec2 moveSign = sign(move);
+            float durationTopLeft = cornerDuration(vec2(-1.0, 1.0), moveSign);
+            float durationTopRight = cornerDuration(vec2(1.0, 1.0), moveSign);
+            float durationBottomLeft = cornerDuration(vec2(-1.0, -1.0), moveSign);
+            float durationBottomRight = cornerDuration(vec2(1.0, -1.0), moveSign);
+            // 左右に動くときは、前の縦の辺の 2 つの角を同じ時間にして、辺をまっすぐに保つ。
+            if (moveSign.x > 0.5) {
+                durationTopRight = cornerDuration(vec2(1.0, 0.0), moveSign);
+                durationBottomRight = durationTopRight;
+            }
+            if (moveSign.x < -0.5) {
+                durationTopLeft = cornerDuration(vec2(-1.0, 0.0), moveSign);
+                durationBottomLeft = durationTopLeft;
+            }
+
+            // 「上」は +Y 側。画面の上下の向きによらず、同じ計算で動く。
+            vec2 topLeft = mix(previous.xy, current.xy,
+                cornerProgress(sinceMove, durationTopLeft));
+            vec2 topRight = mix(previous.xy + vec2(previous.z, 0.0), current.xy + vec2(current.z, 0.0),
+                cornerProgress(sinceMove, durationTopRight));
+            vec2 bottomRight = mix(previous.xy + vec2(previous.z, -previous.w), current.xy + vec2(current.z, -current.w),
+                cornerProgress(sinceMove, durationBottomRight));
+            vec2 bottomLeft = mix(previous.xy + vec2(0.0, -previous.w), current.xy + vec2(0.0, -current.w),
+                cornerProgress(sinceMove, durationBottomLeft));
+            float smearDistance = sdQuad(fragCoord, topLeft, topRight, bottomRight, bottomLeft);
+
+            // 伸びた部分は、カーソルと同じ色で塗る。色はカーソルの角の内側から取る。
+            // カーソルが点滅で消えていて色を取れないときは、光の色で塗る。
+            vec4 cursorPixel = texture(iChannel0, (current.xy + vec2(1.0, -1.0)) / iResolution.xy);
+            smearFillColor = cursorPixel.a > 0.5 ? cursorPixel.rgb : GLOW_COLOR;
+            smearFill = (1.0 - smoothstep(-0.5, 0.5, smearDistance)) * (1.0 - insideCursor);
+
+            // 伸びた部分のまわりも光らせ、縮むにつれて弱める。
+            float fade = 1.0 - sinceMove / SMEAR_DURATION;
+            float smearBloom = exp(-max(smearDistance, 0.0) / (unit * GLOW_SIZE * 0.5));
+            vec3 smearColor = mix(GLOW_COLOR, rainbow(timeHue), RAINBOW);
+            cursorLight += neon(smearColor, SMEAR_GLOW * smearBloom * fade) * (1.0 - smearFill) * (1.0 - insideCursor);
         }
-        if (moveSign.x < -0.5) {
-            durationTopLeft = cornerDuration(vec2(-1.0, 0.0), moveSign);
-            durationBottomLeft = durationTopLeft;
-        }
 
-        // 「上」は +Y 側。画面の上下の向きによらず、同じ計算で動く。
-        vec2 topLeft = mix(previous.xy, current.xy,
-            cornerProgress(sinceMove, durationTopLeft));
-        vec2 topRight = mix(previous.xy + vec2(previous.z, 0.0), current.xy + vec2(current.z, 0.0),
-            cornerProgress(sinceMove, durationTopRight));
-        vec2 bottomRight = mix(previous.xy + vec2(previous.z, -previous.w), current.xy + vec2(current.z, -current.w),
-            cornerProgress(sinceMove, durationBottomRight));
-        vec2 bottomLeft = mix(previous.xy + vec2(0.0, -previous.w), current.xy + vec2(0.0, -current.w),
-            cornerProgress(sinceMove, durationBottomLeft));
-        float smearDistance = sdQuad(fragCoord, topLeft, topRight, bottomRight, bottomLeft);
-
-        // 伸びた部分は、カーソルと同じ色で塗る。色はカーソルの角の内側から取る。
-        // カーソルが点滅で消えていて色を取れないときは、光の色で塗る。
-        vec4 cursorPixel = texture(iChannel0, (current.xy + vec2(1.0, -1.0)) / iResolution.xy);
-        smearFillColor = cursorPixel.a > 0.5 ? cursorPixel.rgb : GLOW_COLOR;
-        smearFill = (1.0 - smoothstep(-0.5, 0.5, smearDistance)) * (1.0 - insideCursor);
-
-        // 伸びた部分のまわりも光らせ、縮むにつれて弱める。
-        float fade = 1.0 - sinceMove / SMEAR_DURATION;
-        float smearBloom = exp(-max(smearDistance, 0.0) / (unit * GLOW_SIZE * 0.5));
-        vec3 smearColor = mix(GLOW_COLOR, rainbow(timeHue), RAINBOW);
-        light += neon(smearColor, SMEAR_GLOW * smearBloom * fade) * (1.0 - smearFill) * (1.0 - insideCursor);
+        light += cursorLight * focus;
     }
 
     // cmux は端末の背景を透明（alpha 0）で描くので、alpha も光の明るさまで上げないと光が見えない。
     // 色は alpha をかけ済み（premultiplied）として扱う。
-    light = clamp(light * focus, 0.0, 1.0);
+    light = clamp(light, 0.0, 1.0);
     float lightAlpha = max(max(light.r, light.g), light.b);
     vec4 glowed = vec4(screenBlend(base.rgb, light), max(base.a, lightAlpha));
     fragColor = mix(glowed, vec4(smearFillColor, 1.0), smearFill);

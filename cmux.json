@@ -58,7 +58,14 @@
 
   "workspaceColors": {
     "notificationBadgeColor": "#FFD60A",
-    "selectionColor": "#FF0000"
+    "selectionColor": "#39FF14"
+  },
+
+  // ペインの区切り線。選んでいるペインの縁は、Ghostty のシェーダー（ghostty/shaders/cursor_glow.glsl）が虹色の帯で光らせる。
+  "paneBorderColor": "#1F7A0F",
+
+  "notifications": {
+    "paneFlashColor": "#39FF14"
   },
 
   "browser": {
