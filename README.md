@@ -29,7 +29,7 @@ cmux 起動後、`cmd+shift+,` で設定を再読み込み。
 cmux の端末は Ghostty（libghostty）で描かれるので、カーソルやシェーダーは Ghostty の設定で決まる。
 `~/.config/ghostty/config` から `config-file` で `ghostty/config` を読み込む。
 
-- Ghostty の設定はすべて `ghostty/config` に置く。`~/.config/ghostty/config` には `config-file` の 1 行だけを書き、`~/Library/Application Support/com.mitchellh.ghostty/config` は置かない。
+- Ghostty の設定は `ghostty/config` に置く。`~/.config/ghostty/config` には `config-file` の行と、手元だけの設定（公開しない画像を使う背景など）だけを書く。`~/Library/Application Support/com.mitchellh.ghostty/config` は置かない。
 - `config-file` で読む設定は、ほかの Ghostty の設定ファイルより後に読まれるので、ほかのファイルに値が残っていても、こちらが優先される。
 - シェーダーは、選んでいるペインの縁に虹色が流れる帯を描き、カーソルのまわりを光らせ、大きく動いたときはカーソルを伸ばしてあとを引かせる。帯や光の強さ・色・あとを引く長さは、シェーダーの頭にある値で変える。
 - 枠の色（選んでいるワークスペース・通知のリング・ペインの区切り線）は `cmux.json` で蛍光緑にそろえている。選んでいるペインの縁はシェーダーの帯が光らせるので、`activePaneBorderColor` は設定していない。
